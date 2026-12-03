@@ -80,9 +80,16 @@ export function monthBounds(month: string, today: string): { start: string; asOf
   return { start, asOf, dayBefore: shiftDateKey(start, -1) }
 }
 
-/** คนที่เริ่มงานแล้วและยังไม่ออก ณ วันที่กำหนด */
+/** คนที่เริ่มงานแล้วและยังไม่ออก ณ วันที่กำหนด วันที่ออกไม่นับ เพื่อใช้อัตราลาออก */
 export function employedAt(person: WorkforcePerson, date: string): boolean {
   if (person.endDate && person.endDate <= date) return false
+  if (person.startDate) return person.startDate <= date
+  return person.isActive && !person.endDate
+}
+
+/** กำลังคนของวันนั้น นับรวมวันที่ออก เป็นวันทำงานวันสุดท้าย */
+export function onStaffAt(person: WorkforcePerson, date: string): boolean {
+  if (person.endDate && person.endDate < date) return false
   if (person.startDate) return person.startDate <= date
   return person.isActive && !person.endDate
 }
@@ -112,7 +119,7 @@ function countBy(people: WorkforcePerson[], nameOf: (person: WorkforcePerson) =>
 }
 
 export function buildWorkforceKpi(people: WorkforcePerson[], asOf: string): WorkforceKpi {
-  const employed = people.filter((person) => employedAt(person, asOf))
+  const employed = people.filter((person) => onStaffAt(person, asOf))
   const tenure = employed.flatMap((person) => (person.startDate ? [yearsBetween(person.startDate, asOf)] : []))
   const ages = employed.flatMap((person) => (person.birthDate ? [yearsBetween(person.birthDate, asOf)] : []))
   const ageBands = emptyAgeBands()

@@ -16,6 +16,7 @@ import {
 } from "./attendance-report"
 import { listHolidaySpans } from "./attendance-holiday-service"
 import { isOffDay, shouldSkipOffDay } from "./attendance-off-days"
+import { employmentWindow, workedOnDate } from "./attendance-employment"
 
 export const decideAttendanceOtSchema = z.object({
   branchId: z.string().uuid(),
@@ -143,11 +144,15 @@ export async function listAttendanceDays(
     where: {
       companyId: params.companyId,
       deletedAt: null,
-      isActive: true,
       attendanceBadges: { some: {} },
-      OR: [
-        { branchId: branch.id, ...(movedAway.length ? { id: { notIn: movedAway } } : {}) },
-        ...(movedHere.length ? [{ id: { in: movedHere } }] : []),
+      AND: [
+        { OR: [{ isActive: true }, { endDate: { not: null } }] },
+        {
+          OR: [
+            { branchId: branch.id, ...(movedAway.length ? { id: { notIn: movedAway } } : {}) },
+            ...(movedHere.length ? [{ id: { in: movedHere } }] : []),
+          ],
+        },
       ],
     },
     select: {
@@ -157,6 +162,8 @@ export async function listAttendanceDays(
       jobGroupRef: { select: { name: true } },
       branchId: true,
       branch: { select: { code: true } },
+      startDate: true,
+      endDate: true,
     },
   })
   for (const person of roster) {
@@ -167,7 +174,7 @@ export async function listAttendanceDays(
   const absent = isOffDay(params.date, branch.id, holidays)
     ? []
     : roster
-        .filter((person) => !scannedIds.has(person.id))
+        .filter((person) => !scannedIds.has(person.id) && workedOnDate(employmentWindow(person), params.date))
         .sort((a, b) => a.displayName.localeCompare(b.displayName, "th"))
   const personnelIds = [...scannedIds, ...absent.map((person) => person.id)]
   const [decisions, notes, confirmations] = await Promise.all([
@@ -392,10 +399,12 @@ export async function listAttendanceReport(
     where: {
       companyId: params.companyId,
       deletedAt: null,
-      isActive: true,
       ...(params.departmentId ? { departmentId: params.departmentId } : {}),
       ...(params.jobGroupId ? { jobGroupId: params.jobGroupId } : {}),
-      OR: [{ branchId: branch.id }, ...(movedHere.length ? [{ id: { in: movedHere } }] : [])],
+      AND: [
+        { OR: [{ isActive: true }, { endDate: { not: null } }] },
+        { OR: [{ branchId: branch.id }, ...(movedHere.length ? [{ id: { in: movedHere } }] : [])] },
+      ],
     },
     select: {
       id: true,
@@ -407,6 +416,8 @@ export async function listAttendanceReport(
       jobGroupId: true,
       department: { select: { name: true } },
       attendanceBadges: { select: { id: true }, take: 1 },
+      startDate: true,
+      endDate: true,
     },
     orderBy: { displayName: "asc" },
   })
@@ -493,8 +504,9 @@ export async function listAttendanceReport(
       if (!countsOnBranch(person.branchId, counted, branch.id)) continue
       const punches = punchesByPersonDate.get(`${person.id}|${date}`) ?? []
       if (shouldSkipOffDay(date, branch.id, holidays, punches.length > 0)) continue
-      const summary = summarizeDay(punches)
       const savedNote = noteByKey.get(dayKey)
+      if (!workedOnDate(employmentWindow(person), date) && punches.length === 0 && !savedNote) continue
+      const summary = summarizeDay(punches)
       const times = applyConfirmedTimes(
         summary?.firstIn ?? null,
         summary?.lastOut ?? null,

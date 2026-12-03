@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildHireLeaveTrend, buildTurnoverKpi, buildWorkforceKpi, employedAt, type WorkforcePerson } from "@/modules/hr/application/hr-kpi"
+import { buildHireLeaveTrend, buildTurnoverKpi, buildWorkforceKpi, employedAt, onStaffAt, type WorkforcePerson } from "@/modules/hr/application/hr-kpi"
 
 function person(partial: Partial<WorkforcePerson> & Pick<WorkforcePerson, "id">): WorkforcePerson {
   return {
@@ -23,6 +23,14 @@ describe("workforce kpi", () => {
     person({ id: "c", isActive: true }),
     person({ id: "d", startDate: "2010-01-01", endDate: "2026-09-01", exitKind: "VOLUNTARY", isActive: false }),
   ]
+
+  it("counts the exit day in headcount but not in turnover employment", () => {
+    const leaver = people[3]!
+    expect(employedAt(leaver, "2026-09-01")).toBe(false)
+    expect(onStaffAt(leaver, "2026-09-01")).toBe(true)
+    expect(onStaffAt(leaver, "2026-09-02")).toBe(false)
+    expect(buildWorkforceKpi(people, "2026-09-01").headcount).toBe(4)
+  })
 
   it("counts people who have started and have not left", () => {
     expect(employedAt(people[3]!, "2026-10-31")).toBe(false)

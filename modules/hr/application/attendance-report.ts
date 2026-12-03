@@ -164,6 +164,10 @@ function leaveReason(reason: string | null): ReportLeaveReason | null {
   return REPORT_LEAVE_REASONS.find((item) => item === reason) ?? null
 }
 
+function isFullDayLeave(reason: ReportLeaveReason | null): boolean {
+  return reason === "PERSONAL" || reason === "SICK" || reason === "ABSENT"
+}
+
 function confirmedMinutes(item: ReportOtFact): number {
   return item?.status === "OT" ? item.minutes : 0
 }
@@ -223,7 +227,7 @@ export function buildAttendanceReport(dates: string[], facts: ReportFact[], time
     }
     if (absent) absentDays += 1
     if (reason === "PERSONAL" || reason === "SICK" || reason === "INTRA_DAY") leaveDays += 1
-    if (reason === "PERSONAL" || reason === "SICK") fullLeaveDays += 1
+    if (isFullDayLeave(reason)) fullLeaveDays += 1
     if (fact.status === "SINGLE_PUNCH") day.singlePunch += 1
     if (fact.status === "NO_SCAN") day.noScan += 1
     day.manMinutes += fact.manMinutes
@@ -265,7 +269,7 @@ export function buildAttendanceReport(dates: string[], facts: ReportFact[], time
     person.manMinutes += fact.manMinutes
     person.lateMinutes += countedLate
     if (countedLate > 0) person.lateCount += 1
-    if (reason === "PERSONAL" || reason === "SICK") person.fullLeaveHours += 8
+    if (isFullDayLeave(reason)) person.fullLeaveHours += 8
     person.intraMinutes += intraMinutes
     person.otBeforeMinutes += confirmedMinutes(fact.otBefore)
     person.otAfterMinutes += confirmedMinutes(fact.otAfter)
@@ -373,7 +377,7 @@ export function buildStaffingCells(facts: ReportFact[], timeZone = "Asia/Bangkok
     const reason = leaveReason(fact.noteReason)
     const lost = factLostMinutes(fact, timeZone)
     cell.total += 1
-    if (reason === "PERSONAL" || reason === "SICK") cell.fullLeave += 1
+    if (isFullDayLeave(reason)) cell.fullLeave += 1
     if (reason === "INTRA_DAY") {
       cell.intraLeave += 1
       cell.intraLostMinutes += lost
@@ -386,6 +390,17 @@ export function buildStaffingCells(facts: ReportFact[], timeZone = "Asia/Bangkok
     cells.set(key, cell)
   }
   return [...cells.values()]
+}
+
+/** วันนี้คนที่สายแล้วยังไม่มีเวลาออก ไม่ใช่ลืมสแกน วันที่ย้อนหลังสแกนครั้งเดียวคือลืมสแกน */
+export function showForgotScanBadge(
+  row: { status: ReportDayStatus; late: boolean; noteReason: string | null },
+  date: string,
+  today: string
+): boolean {
+  if (row.noteReason != null || row.status !== "SINGLE_PUNCH") return false
+  if (date === today && row.late) return false
+  return true
 }
 
 /** วันนี้ยังไม่จบ จึงยังไม่มีเวลาออก ซ่อนคนที่ผิดปกติแค่เพราะลืมสแกนออก */

@@ -4,6 +4,7 @@ import {
   buildAttendanceReport,
   buildExceptionGroups,
   buildStaffingCells,
+  showForgotScanBadge,
   countsOnBranch,
   omitTodayOpenForgotScans,
   dateKeysInRange,
@@ -72,18 +73,22 @@ describe("buildAttendanceReport", () => {
   })
 
   it("counts leave reasons separately", () => {
-    const report = buildAttendanceReport(
-      ["2026-10-18", "2026-10-19"],
-      [
-        fact({ personnelId: "p1", status: "NO_SCAN", noteReason: "PERSONAL" }),
-        fact({ personnelId: "p1", date: "2026-10-19", status: "COMPLETE", noteReason: "SICK" }),
-        fact({ personnelId: "p2", displayName: "บี", status: "NO_SCAN", noteReason: "ABSENT" }),
-      ]
-    )
+    const rows = [
+      fact({ personnelId: "p1", status: "NO_SCAN", noteReason: "PERSONAL" }),
+      fact({ personnelId: "p1", date: "2026-10-19", status: "COMPLETE", noteReason: "SICK" }),
+      fact({ personnelId: "p2", displayName: "บี", status: "NO_SCAN", noteReason: "ABSENT" }),
+      fact({ personnelId: "p3", displayName: "ไม่สแกน", status: "NO_SCAN" }),
+    ]
+    const report = buildAttendanceReport(["2026-10-18", "2026-10-19"], rows)
     expect(report.cards.leave).toMatchObject({ PERSONAL: 1, SICK: 1, ABSENT: 1, INTRA_DAY: 0 })
+    expect(report.cards.fullLeaveDays).toBe(3)
+    expect(report.people.find((person) => person.personnelId === "p2")?.fullLeaveHours).toBe(8)
+    expect(report.people.find((person) => person.personnelId === "p3")?.fullLeaveHours).toBe(0)
     expect(report.cards.presentPeople).toBe(1)
     expect(report.days[0]?.present).toBe(0)
     expect(report.days[1]?.present).toBe(1)
+    const absentDay = buildStaffingCells(rows).find((cell) => cell.date === "2026-10-18")
+    expect(absentDay?.fullLeave).toBe(2)
   })
 })
 
@@ -125,6 +130,10 @@ describe("buildExceptionGroups", () => {
     expect(today?.rows.map((row) => row.displayName)).toEqual(["ลา", "สาย"])
     expect(today?.minutes).toBe(8)
     expect(visible.find((group) => group.date === "2026-10-17")?.rows).toHaveLength(1)
+    const lateToday = today?.rows.find((row) => row.displayName === "สาย")
+    expect(lateToday && showForgotScanBadge(lateToday, "2026-10-18", "2026-10-18")).toBe(false)
+    const forgotYesterday = visible.find((group) => group.date === "2026-10-17")?.rows[0]
+    expect(forgotYesterday && showForgotScanBadge(forgotYesterday, "2026-10-17", "2026-10-18")).toBe(true)
   })
 
   it("counts an afternoon leave from 13:00 to 17:00 as 240 lost minutes", () => {

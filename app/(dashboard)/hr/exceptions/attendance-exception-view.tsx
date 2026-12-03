@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { ErrorState } from "@/components/ui/error-state"
 import { LoadingState } from "@/components/ui/loading-state"
 import { monthKeyOf, shiftMonthKey } from "@/modules/hr/application/attendance-day-calendar"
-import { filterExceptionGroups, omitTodayOpenForgotScans, type DepartmentFilterMode } from "@/modules/hr/application/attendance-report"
+import { filterExceptionGroups, omitTodayOpenForgotScans, showForgotScanBadge, type DepartmentFilterMode } from "@/modules/hr/application/attendance-report"
 import { formatTime } from "../attendance/attendance-format"
 
 type DayStatus = "COMPLETE" | "SINGLE_PUNCH" | "NO_SCAN"
@@ -473,7 +473,7 @@ export function AttendanceExceptionView({
                   <tr key={`${group.date}-${row.personnelId}`} data-tone="plain" className="bg-white hover:!bg-white dark:bg-slate-900 dark:hover:!bg-slate-900">
                     <td className="w-36 px-2 py-0.5 font-medium text-foreground">{row.displayName}</td>
                     <td className="min-w-[18rem] px-2 py-0.5">
-                      <ExceptionLabel row={row} label={(key) => t(key)} />
+                      <ExceptionLabel row={row} showForgotScan={showForgotScanBadge(row, group.date, today)} label={(key) => t(key)} />
                     </td>
                     <td className={`w-28 whitespace-nowrap px-2 py-0.5 font-mono tabular-nums ${row.status === "NO_SCAN" ? "text-red-700 dark:text-red-300" : "text-foreground"}`}>
                       {clock(row.firstIn, timeZone, locale)} / {clock(row.lastOut, timeZone, locale)}
@@ -501,15 +501,17 @@ function reasonVariant(reason: LeaveReason): "danger" | "warning" | "info" {
 
 function ExceptionLabel({
   row,
+  showForgotScan,
   label,
 }: {
   row: ExceptionRow
+  showForgotScan: boolean
   label: (key: "exceptions.late" | "exceptions.forgotScan" | "exceptions.noScan" | `report.reason.${LeaveReason}`) => string
 }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       {row.late ? <Badge variant="danger" className="px-1.5 py-0 text-[11px] leading-4">{label("exceptions.late")}</Badge> : null}
-      {!row.noteReason && row.status === "SINGLE_PUNCH" ? <Badge variant="warning" className="px-1.5 py-0 text-[11px] leading-4">{label("exceptions.forgotScan")}</Badge> : null}
+      {showForgotScan ? <Badge variant="warning" className="px-1.5 py-0 text-[11px] leading-4">{label("exceptions.forgotScan")}</Badge> : null}
       {!row.noteReason && row.status === "NO_SCAN" ? <Badge variant="danger" className="px-1.5 py-0 text-[11px] leading-4">{label("exceptions.noScan")}</Badge> : null}
       {row.noteReason ? <Badge variant={reasonVariant(row.noteReason)} className="px-1.5 py-0 text-[11px] leading-4">{label(`report.reason.${row.noteReason}`)}</Badge> : null}
       {row.note ? <span className="min-w-0 flex-1 break-words text-xs text-foreground">{row.note}</span> : null}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useTranslations } from "next-intl"
-import { ChevronRight, FilePen, PackageCheck, Paperclip, Plus, Search, ShoppingCart, X } from "lucide-react"
+import { Ban, ChevronRight, FilePen, PackageCheck, Paperclip, Plus, Search, ShoppingCart, X } from "lucide-react"
 import { fetchJson } from "@/lib/client-fetch"
 import { cn } from "@/lib/utils"
 import {
@@ -34,16 +34,17 @@ import {
   type PurchaseOrder,
 } from "./po-client"
 
-const STATUS_TABS = ["DRAFT", "ORDERED", "RECEIVED"] as const
+const STATUS_TABS = ["DRAFT", "ORDERED", "RECEIVED", "CANCELLED"] as const
 type StatusTab = (typeof STATUS_TABS)[number]
 const STATUS_ICONS: Record<StatusTab, ReactNode> = {
   DRAFT: <FilePen />,
   ORDERED: <ShoppingCart />,
   RECEIVED: <PackageCheck />,
+  CANCELLED: <Ban />,
 }
 
 function readStatus(value: string | null): StatusTab {
-  if (value === "ORDERED" || value === "RECEIVED" || value === "DRAFT") return value
+  if (value === "ORDERED" || value === "RECEIVED" || value === "DRAFT" || value === "CANCELLED") return value
   return "DRAFT"
 }
 
@@ -267,7 +268,10 @@ export function PurchaseOrderList({ canCreate }: { canCreate: boolean }) {
                         </Link>
                         <div className="text-sm text-foreground">{po.branchName}</div>
                       </td>
-                      <td className="px-4 py-3 text-base text-foreground">{fmtDate(po.orderDate)}</td>
+                      <td className="px-4 py-3 text-base text-foreground">
+                        <div>{fmtDate(po.orderDate)}</div>
+                        <div className="text-sm text-foreground">{po.requesterName || "—"}</div>
+                      </td>
                       <td className="max-w-xs px-4 py-3 text-base text-foreground">
                         <div className="line-clamp-2 break-words">{po.notes?.trim() || "—"}</div>
                         <div className="text-sm text-foreground">
@@ -322,6 +326,7 @@ export function PurchaseOrderList({ canCreate }: { canCreate: boolean }) {
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 text-sm text-foreground">
                         <span>{fmtDate(po.orderDate)}</span>
+                        <span>{po.requesterName || "—"}</span>
                         {po.neededDate && (
                           <span>
                             {t("colNeeded")} {fmtDate(po.neededDate)}

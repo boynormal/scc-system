@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
-import { Camera, ChevronLeft, ChevronRight, FileText, FolderOpen, Loader2, Trash2, X } from "lucide-react"
+import { Camera, ChevronLeft, ChevronRight, Download, FileText, FolderOpen, Loader2, Trash2, X } from "lucide-react"
 import { createPortal } from "react-dom"
 import { fetchJson } from "@/lib/client-fetch"
 import { cn } from "@/lib/utils"
@@ -49,6 +49,7 @@ export function PoPhotos({
   onChange,
   ensurePoId,
   onDraftReady,
+  blockedReason,
 }: {
   poId: string | null
   attachments: PoAttachment[]
@@ -58,6 +59,8 @@ export function PoPhotos({
   ensurePoId?: () => Promise<string | null>
   /** Called after that first save and its uploads finish, so the page can move to the new order. */
   onDraftReady?: (id: string) => void
+  /** When set, the pick buttons are off and this text says why (for example: branch not chosen yet). */
+  blockedReason?: string | null
 }) {
   const t = useTranslations("procurement")
   const [uploads, setUploads] = useState<Upload[]>([])
@@ -66,6 +69,7 @@ export function PoPhotos({
   const [removeBusy, setRemoveBusy] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
   const [limitNote, setLimitNote] = useState<string | null>(null)
+  const [draftError, setDraftError] = useState<string | null>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const latest = useRef(attachments)
@@ -75,8 +79,12 @@ export function PoPhotos({
     latest.current = attachments
   }, [attachments])
 
-  async function handleFiles(files: FileList | null) {
-    if (!files) return
+  async function handleFiles(input: FileList | null) {
+    // Copy first: the input is cleared right after this call, which empties the live FileList.
+    // A new order waits for its draft below, so reading the list later would find nothing.
+    const picked = input ? Array.from(input) : []
+    if (picked.length === 0) return
+    setDraftError(null)
     let id = poId
     let created = false
     let failed = false
@@ -85,14 +93,18 @@ export function PoPhotos({
       try {
         id = await ensurePoId()
       } catch (err) {
-        setLimitNote(err instanceof Error ? err.message : t("saveError"))
+        const reason = err instanceof Error && err.message ? ` (${err.message})` : ""
+        setDraftError(`${t("photosDraftFailed")}${reason}`)
         return
       }
-      if (!id) return
+      if (!id) {
+        setDraftError(t("photosDraftFailed"))
+        return
+      }
       created = true
     }
     try {
-      const list = Array.from(files)
+      const list = picked
       const room = attachmentSlotsLeft(latest.current.length + reserved.current)
       if (room === 0) {
         setLimitNote(t("photosFull", { max: MAX_PURCHASE_ATTACHMENTS }))
@@ -148,6 +160,7 @@ export function PoPhotos({
 
   const hasAny = attachments.length > 0 || uploads.length > 0
   const full = attachmentSlotsLeft(attachments.length + uploads.filter((u) => !u.error).length) === 0
+  const blocked = Boolean(blockedReason)
 
   return (
     <div className="space-y-3">
@@ -163,19 +176,29 @@ export function PoPhotos({
               {limitNote}
             </p>
           ) : null}
+          {draftError ? (
+            <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-base text-red-800 dark:bg-red-950/40 dark:text-red-200">
+              {draftError}
+            </p>
+          ) : null}
+          {blocked ? (
+            <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-base text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+              {blockedReason}
+            </p>
+          ) : null}
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              disabled={full}
+              disabled={full || blocked}
               onClick={() => cameraRef.current?.click()}
-              className="inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-blue-600 text-base font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
+              className="inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-blue-600 text-base font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600"
             >
               <Camera className="h-6 w-6" />
               {t("takePhoto")}
             </button>
             <button
               type="button"
-              disabled={full}
+              disabled={full || blocked}
               onClick={() => fileRef.current?.click()}
               className="inline-flex h-14 items-center justify-center gap-2 rounded-xl border border-border bg-background text-base font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -363,14 +386,24 @@ function Lightbox({
         <span className="min-w-0 truncate text-base">
           {t("photoCounter", { index: index + 1, total: items.length })}
         </span>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="ปิด"
-          className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
-        >
-          <X className="h-6 w-6" />
-        </button>
+        <span className="flex shrink-0 items-center gap-2">
+          <a
+            href={`${item.url}?download=1`}
+            download={item.fileName}
+            className="inline-flex h-12 items-center gap-2 rounded-full bg-white/15 px-4 text-base font-semibold hover:bg-white/25"
+          >
+            <Download className="h-5 w-5" />
+            {t("downloadFile")}
+          </a>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="ปิด"
+            className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/15 hover:bg-white/25"
+          >
+            <X className="h-6 w-6" />
+          </button>
+        </span>
       </div>
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-4">
         {item.contentType.startsWith("image/") ? (

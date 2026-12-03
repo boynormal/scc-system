@@ -75,6 +75,30 @@ function errorText(err: unknown, fallback: string): string {
 
 const STEPS: PurchaseOrderStatusValue[] = ["DRAFT", "ORDERED", "RECEIVED"]
 
+/** The new order opens on another route, so the "saved" message has to survive the page change. */
+const NOTICE_KEY = "po-editor-notice"
+type NoticeKind = "auto" | "saved"
+
+function rememberNotice(id: string, kind: NoticeKind) {
+  try {
+    sessionStorage.setItem(NOTICE_KEY, JSON.stringify({ id, kind }))
+  } catch {
+    /* private mode: the message is only a convenience */
+  }
+}
+
+function takeNotice(id: string): NoticeKind | null {
+  try {
+    const raw = sessionStorage.getItem(NOTICE_KEY)
+    if (!raw) return null
+    sessionStorage.removeItem(NOTICE_KEY)
+    const parsed = JSON.parse(raw) as { id?: string; kind?: NoticeKind }
+    return parsed.id === id && (parsed.kind === "auto" || parsed.kind === "saved") ? parsed.kind : null
+  } catch {
+    return null
+  }
+}
+
 export function PurchaseOrderEditor({ initial, perms }: { initial: PurchaseOrder | null; perms: PoPermissions }) {
   const t = useTranslations("procurement")
   const tc = useTranslations("common")
@@ -126,6 +150,14 @@ export function PurchaseOrderEditor({ initial, perms }: { initial: PurchaseOrder
   useEffect(() => {
     void loadOptions()
   }, [loadOptions])
+
+  const openedId = initial?.id ?? null
+  const openedPoNo = initial?.poNo ?? ""
+  useEffect(() => {
+    if (!openedId) return
+    const kind = takeNotice(openedId)
+    if (kind) setNotice(kind === "auto" ? t("draftAutoSaved", { poNo: openedPoNo }) : t("savedNo", { poNo: openedPoNo }))
+  }, [openedId, openedPoNo, t])
 
   useEffect(() => {
     if (!dirty) return
@@ -262,6 +294,7 @@ export function PurchaseOrderEditor({ initial, perms }: { initial: PurchaseOrder
       const id = await persist()
       if (!id) return
       if (openedAsNew) {
+        rememberNotice(id, "saved")
         router.replace(`/procurement/${id}`)
         return
       }
@@ -328,31 +361,33 @@ export function PurchaseOrderEditor({ initial, perms }: { initial: PurchaseOrder
 
   return (
     <div className="min-w-0 space-y-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Link
-          href="/procurement"
-          aria-label={t("listTitle")}
-          title={t("listTitle")}
-          className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground hover:bg-muted"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold text-foreground sm:text-2xl">{po ? po.poNo : t("newTitle")}</h1>
-          {po && (status === "CANCELLED" || isOverdue(po)) ? <PoStatusBadges po={po} /> : null}
-          {po && (po.createdByName || po.orderedAt || po.receivedAt) ? (
-            <p className="truncate text-sm text-muted-foreground">
-              {[
-                po.createdByName ? t("createdBy", { name: po.createdByName }) : null,
-                po.orderedAt ? t("orderedAt", { date: fmtDate(po.orderedAt) }) : null,
-                po.receivedAt ? t("receivedAt", { date: fmtDate(po.receivedAt) }) : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          ) : null}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            href="/procurement"
+            aria-label={t("listTitle")}
+            title={t("listTitle")}
+            className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground hover:bg-muted"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-semibold text-foreground sm:text-2xl">{po ? po.poNo : t("newTitle")}</h1>
+            {po && (status === "CANCELLED" || isOverdue(po)) ? <PoStatusBadges po={po} /> : null}
+            {po && (po.createdByName || po.orderedAt || po.receivedAt) ? (
+              <p className="truncate text-sm text-muted-foreground">
+                {[
+                  po.createdByName ? t("createdBy", { name: po.createdByName }) : null,
+                  po.orderedAt ? t("orderedAt", { date: fmtDate(po.orderedAt) }) : null,
+                  po.receivedAt ? t("receivedAt", { date: fmtDate(po.receivedAt) }) : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            ) : null}
+          </div>
+          {status === "CANCELLED" ? null : <Stepper status={status} po={po} />}
         </div>
-        {status === "CANCELLED" ? null : <Stepper status={status} po={po} />}
         {po && canAct && (status === "DRAFT" || status === "ORDERED") ? (
           <button
             type="button"
@@ -468,7 +503,18 @@ export function PurchaseOrderEditor({ initial, perms }: { initial: PurchaseOrder
                 attachments={attachments}
                 canChange={canChangePhotos}
                 onChange={setAttachments}
-                ensurePoId={po ? undefined : () => createDraft().then((created) => created?.id ?? null)}
+                blockedReason={isNew && !header.branchId ? t("photosNeedBranch") : null}
+                ensurePoId={
+                  po
+                    ? undefined
+                    : async () => {
+                        const created = await createDraft()
+                        if (!created) return null
+                        rememberNotice(created.id, "auto")
+                        setNotice(t("draftAutoSaved", { poNo: created.poNo }))
+                        return created.id
+                      }
+                }
                 onDraftReady={(id) => router.replace(`/procurement/${id}`)}
               />
             </section>
@@ -813,7 +859,7 @@ function Stepper({ status, po }: { status: PurchaseOrderStatusValue; po: Purchas
   const labels = [t("stepDraft"), t("stepOrdered"), t("stepReceived")]
   const dates = [po?.orderDate ?? null, po?.orderedAt ?? null, po?.receivedAt ?? null]
   return (
-    <ol className="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto" aria-label={t("colStatus")}>
+    <ol className="flex shrink-0 items-center gap-1" aria-label={t("colStatus")}>
       {STEPS.map((step, i) => {
         const done = i < current || (i === current && status === "RECEIVED")
         const active = i === current && !done

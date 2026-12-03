@@ -7,7 +7,7 @@ import { contentDispositionAttachment, contentDispositionInline } from "@/module
 
 export const runtime = "nodejs"
 
-export const GET = withAuth(async (_req, ctx, session) => {
+export const GET = withAuth(async (req, ctx, session) => {
   const denied = forbidUnlessPermission(session.user.roles as UserRole[], "purchase_orders", "read")
   if (denied) return denied
   const { id, attachmentId } = await ctx.params
@@ -21,9 +21,10 @@ export const GET = withAuth(async (_req, ctx, session) => {
     headers: {
       "Content-Type": file.contentType,
       "Content-Length": String(file.bytes.length),
-      "Content-Disposition": file.contentType.startsWith("image/")
-        ? contentDispositionInline(file.originalName)
-        : contentDispositionAttachment(file.originalName),
+      "Content-Disposition":
+        file.contentType.startsWith("image/") && req.nextUrl.searchParams.get("download") !== "1"
+          ? contentDispositionInline(file.originalName)
+          : contentDispositionAttachment(file.originalName),
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "private, no-store",
     },

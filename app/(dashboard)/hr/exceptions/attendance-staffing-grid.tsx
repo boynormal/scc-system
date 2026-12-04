@@ -190,6 +190,11 @@ export function StaffingGrids({
             summary(t("exceptions.staffingSum", { value: sum((day) => day.total * 8) })),
           ],
           [
+            t("exceptions.manHourRemainHours"),
+            numbers((day) => (day.total - day.fullLeave) * 8),
+            summary(t("exceptions.staffingSum", { value: sum((day) => (day.total - day.fullLeave) * 8) })),
+          ],
+          [
             t("exceptions.manHourFullPct"),
             hours((day) => day.fullLeave * 480, true),
             summary(t("exceptions.staffingSum", { value: formatHours(sum((day) => day.fullLeave * 480)) }), totalFull > 0),

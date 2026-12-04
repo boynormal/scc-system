@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { MODULE_NAV_REGISTRY, type NavLinkNode } from "@/shared/navigation/moduleRegistry"
 import { DEPARTMENT_BY_ID } from "@/shared/navigation/departmentRegistry"
 import { PRODUCT_LINE_BY_ID } from "@/shared/navigation/productLineRegistry"
+import { flattenNavForLauncher } from "@/shared/navigation/flattenNav"
 import { isExternalHref } from "@/shared/navigation/isExternalHref"
 
 function findLink(key: string): NavLinkNode | undefined {
@@ -25,5 +26,21 @@ describe("dashboards Scrapee launcher", () => {
 
     expect(DEPARTMENT_BY_ID.dashboards?.label).toBe("Dashboard")
     expect(PRODUCT_LINE_BY_ID.dashboards?.departmentIds).toContain("dashboards")
+  })
+
+  it("opens HR from one summary button", () => {
+    const hr = findLink("dashboards_hr")
+    expect(hr?.href).toBe("/dashboards/hr")
+    expect(hr?.launcher?.departmentId).toBe("dashboards")
+    expect(hr?.anyOfPermissions).toEqual([
+      { resource: "hr_personnel", action: "read" },
+      { resource: "hr_attendance", action: "read" },
+    ])
+    expect(findLink("hr_reports")?.href).toBe("/hr/reports")
+    expect(findLink("hr_exceptions")?.href).toBe("/hr/exceptions")
+    expect(findLink("hr_kpi")?.href).toBe("/hr/kpi")
+
+    const tiles = flattenNavForLauncher(MODULE_NAV_REGISTRY).filter((item) => item.departmentId === "dashboards")
+    expect(tiles.map((item) => item.moduleId).sort()).toEqual(["dashboards_hr", "dashboards_scrapee"])
   })
 })

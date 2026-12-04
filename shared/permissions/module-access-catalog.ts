@@ -160,7 +160,11 @@ export const MODULE_ACCESS_CATALOG: ModuleAccessCatalogEntry[] = [
     moduleId: "dashboards",
     label: "Dashboard",
     anyOfResources: ["dashboards"],
-    navModuleIds: ["dashboards", "dashboards_scrapee"],
+    navModuleIds: [
+      "dashboards",
+      "dashboards_scrapee",
+      "dashboards_hr",
+    ],
   },
   {
     moduleId: "settings",

@@ -143,6 +143,7 @@ export function HrKpiView({
   today,
   tabs,
   initialTab,
+  summaryPath,
 }: {
   branches: { id: string; name: string }[]
   counts?: Record<string, number>
@@ -150,6 +151,8 @@ export function HrKpiView({
   today: string
   tabs: KpiTab[]
   initialTab: KpiTab
+  /** เมื่อเปิดจากเมนูสรุป ให้แท็บภายในอยู่บนหน้านี้ */
+  summaryPath?: string
 }) {
   const t = useTranslations("kpi")
   const locale = useLocale()
@@ -240,7 +243,9 @@ export function HrKpiView({
 
   function selectTab(next: KpiTab) {
     setTab(next)
-    router.replace(`/hr/kpi?${new URLSearchParams({ tab: next })}`, { scroll: false })
+    const params = new URLSearchParams({ tab: next })
+    if (summaryPath) params.set("view", "kpi")
+    router.replace(`${summaryPath ?? "/hr/kpi"}?${params}`, { scroll: false })
   }
 
   const { rootRef, setItemRef, shownKey, select, pillStyle, ready } = useSlidingPill(true, tab)
@@ -447,11 +452,7 @@ export function HrKpiView({
                     hint={t("thisMonth")}
                   />
                 </div>
-                <ChartCard
-                  title={t("trend")}
-                  empty={(data?.trend ?? []).every((point) => point.hires === 0 && point.leavers === 0)}
-                  emptyText={noData}
-                >
+                <ChartCard title={t("trend")}>
                   <HireLeaveBars points={data?.trend ?? []} locale={locale} hires={t("hires")} leavers={t("leavers")} />
                 </ChartCard>
               </section>

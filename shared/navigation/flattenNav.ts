@@ -68,7 +68,7 @@ export function flattenNavForLauncher(nodes: ModuleNavNode[]): LauncherAppItem[]
     }
 
     if (node.type === "group") {
-      if (!seen.has(node.moduleId)) {
+      if (node.launcher && !seen.has(node.moduleId)) {
         const href = firstLinkHref(node.children)
         if (href) {
           seen.add(node.moduleId)

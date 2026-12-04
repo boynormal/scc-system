@@ -65,7 +65,7 @@ function average(values: number[]): number | null {
 }
 
 export function percent(part: number, whole: number): number | null {
-  if (whole <= 0) return null
+  if (whole <= 0) return 0
   return Math.round((part / whole) * 1000) / 10
 }
 
@@ -156,8 +156,8 @@ export function buildWorkforceKpi(people: WorkforcePerson[], asOf: string): Work
 }
 
 export function buildTurnoverKpi(people: WorkforcePerson[], start: string, asOf: string): TurnoverKpi {
-  const atStart = people.filter((person) => employedAt(person, shiftDateKey(start, -1)))
-  const atEnd = people.filter((person) => employedAt(person, asOf))
+  const atStart = people.filter((person) => onStaffAt(person, shiftDateKey(start, -1)))
+  const atEnd = people.filter((person) => onStaffAt(person, asOf))
   const endIds = new Set(atEnd.map((person) => person.id))
   const stayed = atStart.filter((person) => endIds.has(person.id)).length
   const hires = people.filter((person) => person.startDate != null && person.startDate >= start && person.startDate <= asOf).length

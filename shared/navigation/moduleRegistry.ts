@@ -787,6 +787,22 @@ export const MODULE_NAV_REGISTRY: ModuleNavNode[] = [
         keywords: ["scrapee", "dashboard", "แดชบอร์ด", "ของเก่า", "ซื้อขาย", "scrap"],
         launcher: { departmentId: "dashboards", isPrimary: true },
       },
+      {
+        type: "link",
+        key: "dashboards_hr",
+        href: "/dashboards/hr",
+        label: "dashboards_hr",
+        icon: "Users",
+        permission: { resource: "hr_personnel", action: "read" },
+        anyOfPermissions: [
+          { resource: "hr_personnel", action: "read" },
+          { resource: "hr_attendance", action: "read" },
+        ],
+        moduleId: "dashboards_hr",
+        order: 1,
+        keywords: ["hr", "บุคลากร", "รายงาน", "ผิดปกติ", "ตัวชี้วัด"],
+        launcher: { departmentId: "dashboards", capabilityId: "hr", isPrimary: true },
+      },
     ],
   },
   {

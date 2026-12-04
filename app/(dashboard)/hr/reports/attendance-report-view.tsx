@@ -96,6 +96,79 @@ function remainPercent(row: PersonRow): string {
   return ((Math.max(0, capacity - used) / capacity) * 100).toFixed(1)
 }
 
+function personSummaryCsv(rows: PersonRow[], label: string): string[] {
+  const total = summarizePeople(rows)
+  const remain = total.capacity <= 0 ? "—" : ((Math.max(0, total.capacity - total.used) / total.capacity) * 100).toFixed(1)
+  return [
+    label,
+    "",
+    String(total.presentDays),
+    formatMinutes(total.manMinutes),
+    String(total.fullLeaveHours),
+    formatHours(total.intraMinutes),
+    String(total.lateCount),
+    String(total.lateMinutes),
+    remain,
+    formatMinutes(total.otBeforeMinutes),
+    formatMinutes(total.otAfterMinutes),
+    ...REASONS.map(() => ""),
+  ]
+}
+
+function summarizePeople(rows: PersonRow[]) {
+  return rows.reduce(
+    (sum, row) => {
+      sum.presentDays += row.presentDays
+      sum.manMinutes += row.manMinutes
+      sum.fullLeaveHours += row.fullLeaveHours ?? 0
+      sum.intraMinutes += row.intraMinutes ?? 0
+      sum.lateCount += row.lateCount ?? 0
+      sum.lateMinutes += row.lateMinutes
+      sum.otBeforeMinutes += row.otBeforeMinutes
+      sum.otAfterMinutes += row.otAfterMinutes
+      sum.capacity += row.days.length * 8 * 60
+      sum.used += (row.fullLeaveHours ?? 0) * 60 + (row.intraMinutes ?? 0) + row.lateMinutes
+      return sum
+    },
+    {
+      presentDays: 0,
+      manMinutes: 0,
+      fullLeaveHours: 0,
+      intraMinutes: 0,
+      lateCount: 0,
+      lateMinutes: 0,
+      otBeforeMinutes: 0,
+      otAfterMinutes: 0,
+      capacity: 0,
+      used: 0,
+    }
+  )
+}
+
+function summarizeDays(rows: DayRow[]) {
+  return rows.reduce(
+    (sum, day) => {
+      sum.present += day.present
+      sum.manMinutes += day.manMinutes
+      sum.confirmedOtMinutes += day.confirmedOtMinutes
+      sum.pendingOtCount += day.pendingOtCount
+      sum.singlePunch += day.singlePunch
+      sum.noScan += day.noScan
+      for (const reason of REASONS) sum.leave[reason] += day.leave[reason]
+      return sum
+    },
+    {
+      present: 0,
+      manMinutes: 0,
+      confirmedOtMinutes: 0,
+      pendingOtCount: 0,
+      singlePunch: 0,
+      noScan: 0,
+      leave: { PERSONAL: 0, SICK: 0, ABSENT: 0, INTRA_DAY: 0 },
+    }
+  )
+}
+
 function leaveText(leave: LeaveCounts, label: (reason: (typeof REASONS)[number]) => string): string {
   const parts = REASONS.filter((reason) => leave[reason] > 0).map((reason) => `${label(reason)} ${leave[reason]}`)
   return parts.join(", ")
@@ -201,6 +274,19 @@ export function AttendanceReportView({
           String(day.noScan),
           ...REASONS.map((reason) => String(day.leave[reason])),
         ]),
+        (() => {
+          const total = summarizeDays(days)
+          return [
+            t("report.summary"),
+            String(total.present),
+            formatMinutes(total.manMinutes),
+            formatMinutes(total.confirmedOtMinutes),
+            String(total.pendingOtCount),
+            String(total.singlePunch),
+            String(total.noScan),
+            ...REASONS.map((reason) => String(total.leave[reason])),
+          ]
+        })(),
       ])
       return
     }
@@ -220,6 +306,7 @@ export function AttendanceReportView({
         formatMinutes(row.otAfterMinutes),
         ...REASONS.map((reason) => String(row.leave[reason])),
       ]),
+      personSummaryCsv(people, t("report.summary")),
     ])
   }
 
@@ -345,6 +432,7 @@ export function AttendanceReportView({
                         <td className="px-4 py-2">{leaveText(day.leave, reasonLabel) || "—"}</td>
                       </tr>
                     ))}
+                    <DaySummaryRow rows={days} label={t("report.summary")} reasonLabel={reasonLabel} />
                   </AppDataTableBody>
                 </AppDataTable>
               </div>
@@ -388,6 +476,7 @@ export function AttendanceReportView({
                         <td className="px-4 py-2 text-right font-mono tabular-nums">{formatMinutes(row.otAfterMinutes)}</td>
                       </tr>
                     ))}
+                    <PersonSummaryRow rows={people} label={t("report.summary")} />
                   </AppDataTableBody>
                 </AppDataTable>
               </div>
@@ -438,6 +527,48 @@ export function AttendanceReportView({
         )}
       </GlassDialog>
     </>
+  )
+}
+
+function DaySummaryRow({
+  rows,
+  label,
+  reasonLabel,
+}: {
+  rows: DayRow[]
+  label: string
+  reasonLabel: (reason: (typeof REASONS)[number]) => string
+}) {
+  const total = summarizeDays(rows)
+  return (
+    <tr data-tone="plain" className="bg-slate-100 font-semibold dark:bg-slate-800">
+      <td className="px-4 py-2 text-foreground">{label}</td>
+      <td className="px-4 py-2 text-right font-mono tabular-nums">{total.present}</td>
+      <td className="px-4 py-2 text-right font-mono tabular-nums">{formatMinutes(total.manMinutes)}</td>
+      <td className="px-4 py-2 text-right font-mono tabular-nums">{formatMinutes(total.confirmedOtMinutes)}</td>
+      <td className={`px-4 py-2 text-right font-mono tabular-nums ${total.pendingOtCount > 0 ? "text-red-600" : ""}`}>{total.pendingOtCount}</td>
+      <td className="px-4 py-2">{leaveText(total.leave, reasonLabel) || "—"}</td>
+    </tr>
+  )
+}
+
+function PersonSummaryRow({ rows, label }: { rows: PersonRow[]; label: string }) {
+  const total = summarizePeople(rows)
+  const remain = total.capacity <= 0 ? "—" : ((Math.max(0, total.capacity - total.used) / total.capacity) * 100).toFixed(1)
+  return (
+    <tr data-tone="plain" className="bg-slate-100 font-semibold dark:bg-slate-800">
+      <td className="px-4 py-2 text-foreground">{label}</td>
+      <td className="px-4 py-2">—</td>
+      <td className="px-4 py-2 text-right font-mono tabular-nums">{total.presentDays}</td>
+      <td className="px-4 py-2 text-right font-mono tabular-nums">{formatMinutes(total.manMinutes)}</td>
+      <td className={`px-4 py-2 text-right font-mono tabular-nums ${total.fullLeaveHours > 0 ? "text-red-600" : ""}`}>{total.fullLeaveHours || "—"}</td>
+      <td className={`px-4 py-2 text-right font-mono tabular-nums ${total.intraMinutes > 0 ? "text-red-600" : ""}`}>{total.intraMinutes > 0 ? formatHours(total.intraMinutes) : "—"}</td>
+      <td className={`px-4 py-2 text-right font-mono tabular-nums ${total.lateCount > 0 ? "text-red-600" : ""}`}>{total.lateCount || "—"}</td>
+      <td className={`px-4 py-2 text-right font-mono tabular-nums ${total.lateMinutes > 0 ? "text-red-600" : ""}`}>{total.lateMinutes || "—"}</td>
+      <td className="px-4 py-2 text-right font-mono tabular-nums">{remain}</td>
+      <td className="px-4 py-2 text-right font-mono tabular-nums">{formatMinutes(total.otBeforeMinutes)}</td>
+      <td className="px-4 py-2 text-right font-mono tabular-nums">{formatMinutes(total.otAfterMinutes)}</td>
+    </tr>
   )
 }
 

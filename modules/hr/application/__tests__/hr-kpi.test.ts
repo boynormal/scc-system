@@ -73,6 +73,32 @@ describe("workforce kpi", () => {
     expect(kpi.retentionRate).toBe(33.3)
   })
 
+  it("keeps a person who leaves on the period end in the closing headcount", () => {
+    const kpi = buildTurnoverKpi(
+      [
+        person({ id: "stay", startDate: "2020-01-01" }),
+        person({ id: "last-day", startDate: "2019-01-01", endDate: "2026-10-31", exitKind: "VOLUNTARY", isActive: false }),
+      ],
+      "2026-10-01",
+      "2026-10-31"
+    )
+    expect(kpi.leavers).toBe(1)
+    expect(kpi.retentionRate).toBe(100)
+    expect(onStaffAt(person({ id: "last-day", startDate: "2019-01-01", endDate: "2026-10-31" }), "2026-10-31")).toBe(true)
+  })
+
+  it("shows zero rates when nobody is employed and nobody joins or leaves", () => {
+    const kpi = buildTurnoverKpi(
+      [person({ id: "closed", isActive: false })],
+      "2026-10-01",
+      "2026-10-31"
+    )
+    expect(kpi.hires).toBe(0)
+    expect(kpi.leavers).toBe(0)
+    expect(kpi.turnoverRate).toBe(0)
+    expect(kpi.retentionRate).toBe(0)
+  })
+
   it("returns six months of hires and leavers ending at the selected month", () => {
     const trend = buildHireLeaveTrend(
       [

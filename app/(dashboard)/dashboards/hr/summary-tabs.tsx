@@ -8,7 +8,7 @@ export function HrSummaryTabs({ active, views }: { active: HrSummaryView; views:
   const t = useTranslations("nav")
   return (
     <NavbarModuleTabs
-      aria-label="HR"
+      aria-label="บุคลากรและเวลา"
       activeKey={active}
       items={views.map((view) => ({
         key: view,

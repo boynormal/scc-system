@@ -81,7 +81,7 @@ const EMPTY: ReportData = {
 
 const REPORT_STATUSES: ExpenseStatus[] = ["DRAFT", "PENDING", "APPROVED", "PAID"]
 const MODULE_FILTERS = ["MANUAL", "TRANSPORT", "MAINTENANCE", "INVENTORY", "HR", "PROCUREMENT"] as const
-const TABLE_PREVIEW = 8
+const TABLE_PREVIEW = 5
 
 function bangkokYmd(date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(date)
@@ -685,7 +685,6 @@ export function ExpenseReportsView() {
           title="ค่าใช้จ่ายตามประเภท"
           rows={data.byType}
           hrefFor={(r) => expensesHref(listFilters, { expenseTypeId: r.key })}
-          preview={10}
         />
         <ReportTable
           title="ตามหน่วยงาน"
@@ -695,17 +694,17 @@ export function ExpenseReportsView() {
           }
         />
         <ReportTable
+          title="ตามสาขา"
+          rows={data.byBranch}
+          hrefFor={(r) => expensesHref(listFilters, { branchId: r.key })}
+        />
+        <ReportTable
           title="ตามโมดูลต้นทาง"
           rows={data.byModule}
           translateLabel={(key) => SOURCE_MODULE_LABELS[key] ?? key}
           hrefFor={(r) => expensesHref(listFilters, { sourceModule: r.key })}
         />
         <ReportTable title="ตามวัตถุต้นทุน" rows={data.byCostObject} />
-        <ReportTable
-          title="ตามสาขา"
-          rows={data.byBranch}
-          hrefFor={(r) => expensesHref(listFilters, { branchId: r.key })}
-        />
         <ReportTable
           title="ตามเดือน"
           rows={data.byMonth.map((row) => ({ ...row, label: formatMonthLabel(row.key) }))}

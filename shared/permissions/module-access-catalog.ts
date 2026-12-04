@@ -164,6 +164,7 @@ export const MODULE_ACCESS_CATALOG: ModuleAccessCatalogEntry[] = [
       "dashboards",
       "dashboards_scrapee",
       "dashboards_hr",
+      "dashboards_finance",
     ],
   },
   {

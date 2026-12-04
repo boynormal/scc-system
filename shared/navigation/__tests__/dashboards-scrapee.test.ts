@@ -40,7 +40,15 @@ describe("dashboards Scrapee launcher", () => {
     expect(findLink("hr_exceptions")?.href).toBe("/hr/exceptions")
     expect(findLink("hr_kpi")?.href).toBe("/hr/kpi")
 
+    const finance = findLink("dashboards_finance")
+    expect(finance?.href).toBe("/finance/reports")
+    expect(finance?.launcher?.departmentId).toBe("dashboards")
+    expect(finance?.anyOfPermissions).toEqual([
+      { resource: "expenses", action: "read" },
+      { resource: "incomes", action: "read" },
+    ])
+
     const tiles = flattenNavForLauncher(MODULE_NAV_REGISTRY).filter((item) => item.departmentId === "dashboards")
-    expect(tiles.map((item) => item.moduleId).sort()).toEqual(["dashboards_hr", "dashboards_scrapee"])
+    expect(tiles.map((item) => item.moduleId).sort()).toEqual(["dashboards_finance", "dashboards_hr", "dashboards_scrapee"])
   })
 })

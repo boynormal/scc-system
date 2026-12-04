@@ -41,7 +41,7 @@ describe("dashboards Scrapee launcher", () => {
     expect(findLink("hr_kpi")?.href).toBe("/hr/kpi")
 
     const finance = findLink("dashboards_finance")
-    expect(finance?.href).toBe("/finance/reports")
+    expect(finance?.href).toBe("/dashboards/finance")
     expect(finance?.launcher?.departmentId).toBe("dashboards")
     expect(finance?.anyOfPermissions).toEqual([
       { resource: "expenses", action: "read" },

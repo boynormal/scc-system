@@ -806,7 +806,7 @@ export const MODULE_NAV_REGISTRY: ModuleNavNode[] = [
       {
         type: "link",
         key: "dashboards_finance",
-        href: "/finance/reports",
+        href: "/dashboards/finance",
         label: "dashboards_finance",
         icon: "Wallet",
         permission: { resource: "expenses", action: "read" },
